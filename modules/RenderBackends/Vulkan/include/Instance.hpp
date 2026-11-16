@@ -24,7 +24,7 @@ namespace Dexium::Vulkan {
 
 
     // Forward declare for Dx::Vulkan::Device
-    class physicalDevice;
+    class PhysicalDevice;
 
     // Callback function for validation layers(default)
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagBitsEXT type, const VkDebugUtilsMessengerCallbackDataEXT* pCallback, void* pUserData);

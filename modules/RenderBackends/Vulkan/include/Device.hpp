@@ -1,89 +1,95 @@
 //
-// Created by ethan on 3/9/26.
+// Created by ethan on 10/11/26.
 //
 
-#ifndef DEXIUM_VULKAN2_DEVICE_HPP
-#define DEXIUM_VULKAN2_DEVICE_HPP
+#ifndef DEXIUM_DEVICE_HPP
+#define DEXIUM_DEVICE_HPP
 
-#include <RenderBackends/Vulkan/include/Instance.hpp>
-#include <RenderBackends/Vulkan/include/VkExtensionResult.hpp>
+#include <string>
+
+#include <RenderBackends/Vulkan/include/StructureChain.hpp>
+
 
 namespace Dexium::Vulkan {
 
-    // Request the type of queue family for your use-case. See [Vulkan Documentation: vkGetPhysicalDeviceQueueFamilyProperties](https://docs.vulkan.org/refpages/latest/refpages/source/vkGetPhysicalDeviceQueueFamilyProperties.html)
-    struct QueueRequest {
-        uint32_t queueCount = 0; // Will create exact number of requested queues from the family, provided it's within the MAX limit set by QueueFamilyInfo::queueCount, otherwise will create MAX queues
+    struct DeviceFeatureStructs {
+        VkPhysicalDeviceFeatures2 features{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2
+        };
 
-        VkQueueFlags requiredCapabilities;
+        VkPhysicalDeviceVulkan11Features features1{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES
+        };
 
-        bool requireGraphics = false;
-        bool requireCompute = false;
-        bool requirePresent = false;
-        bool requireTransfer = false;
+        VkPhysicalDeviceVulkan12Features features2{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES
+        };
 
-        bool requireTransferOnly = false; // Ensures only a transfer queue family is selected(If one available)
+        VkPhysicalDeviceVulkan13Features features3{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES
+        };
 
-        QueueRequest(uint32_t queueCount, VkQueueFlags requiredCapabilities = VK_QUEUE_GRAPHICS_BIT) : queueCount(queueCount), requiredCapabilities(requiredCapabilities) {}
+        VkPhysicalDeviceVulkan14Features features4{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES
+        };
+
+        void linkCumulative(const uint32_t& deviceVersion);
+
     };
 
-
-    struct QueueFamilyInfo {
-        uint32_t index = ~0; // The QueueFamily index to VkQueueFamilyProperties vec
-        uint32_t queueCount = 0; // Number of queues this family supports
-
-        uint32_t createQueues = 0; // The number of queues to create from the family. This value si entirely user-driven and signals to Vk how many queues shopuld be created at logical device creation
-
-        VkQueueFlags capabilities;
+    struct QueueFamilyProperties {
+        uint32_t qfIndex = 0;
 
         bool supportsGraphics = false;
         bool supportsCompute = false;
+        bool supportsTransfer = false;
+        bool supportsPresentation = false;
 
-        VkBool32 queryPresentationSupport(VkPhysicalDevice pDevice, VkSurfaceKHR renderSurface) const;
+        QueueFamilyProperties();
     };
 
-    class physicalDevice {
+    class DeviceQueueFamilies {
     public:
-        // Device properties
-        VkPhysicalDeviceProperties properties; // Auto-populated on device creation
+        DeviceQueueFamilies(VkPhysicalDevice pDevice);
 
-        // Device extensionns
-        uint32_t extensionCount;
-        std::vector<VkExtensionProperties> availableExtensions;
+        uint32_t qfCount = 0; // Number of queue families present on the device
 
-        // Queue family properties
-        uint32_t queueFamilyCount;
-        std::vector<VkQueueFamilyProperties> queueFamilyProperties;
+        std::vector<VkQueueFamilyProperties> queueFamilies;
+
+        bool qfSupportsGraphics = false; // At least ONE qf supports a graphics queue
+    };
 
 
-        struct DeviceCompatSummary {
-            uint32_t vkMinVersion;
-            uint32_t vkVersionSupport;
-        };
-
-        // Create a Dx::Device(A implementation that manages the creation and destruction of a virtual/logical device & provides some useful helper fn's)
-        physicalDevice(VkPhysicalDevice pDeviceHandle);
-
-        VkPhysicalDevice get() const; // returns the handle to the physical device
-
-        std::vector<QueueFamilyInfo> queryQueueFamilies();
-
-        // Returns a queue family that supports graphics, compute, transfer & present, with the most available queues. Otherwise, returns the next best one
-        QueueFamilyInfo getDefaultQueueFamily(VkSurfaceKHR renderSurface);
-
-        // Request a queueFamily that support specific features. Refer to QueueRequest for what can be requested
-        QueueFamilyInfo requestQueueFamily(const QueueRequest& request, VkSurfaceKHR renderSurface);
 
 
-        DX_EXT_PACK checkExtensionSupport(const std::vector<const char*>& requiredExtensions);
+    class PhysicalDevice {
+    public:
+        PhysicalDevice(VkPhysicalDevice pDevice);
 
+        // Device Properties
+        VkPhysicalDeviceProperties properties;
+
+        // Vulkan physical device driver versioning
+        uint32_t deviceVersion = 0;
+
+        // Returns a vector of UNSUPPORTED, requested extensions. If a extensions IS supported, it will not be returned instead added to the internal extensions vector to be enabled at logical device creation
+        std::vector<std::string> checkAndEnableExtensions(const std::vector<std::string>& extensions);
+
+        // Returns a DeviceFeatureStructs(VkPhysicalDeviceFeatures2 -> VkPhysicalDeviceVulkan14Features) of unsupported features
+        DeviceFeatureStructs checkAndEnableFeatures(const DeviceFeatureStructs& features);
+
+        // VkPhysicalDevice Getter
+        VkPhysicalDevice get() { return m_device; } // Trivally copyable
     private:
-        VkPhysicalDeviceProperties m_Properties;
-        VkPhysicalDeviceFeatures m_features;
+        VkPhysicalDevice m_device;
 
-        VkPhysicalDevice m_Device; // Physical device handle
+        std::vector<VkExtensionProperties> deviceExtensions; // Available device extensions
+        std::vector<const char*> supportedDeviceExtensions; // Requested extensioons that have been verified. This vec is sued at logical device creation
 
-        void queryPhysicalDeviceQfProperties();
+        // Device features
+        DeviceFeatureStructs deviceFeatures; // Feateures that are supported by the device
+        DeviceFeatureStructs supportedDeviceFeatures; // Requested features that have been validated and ready to be enabled at logical device creation
     };
 }
 
-#endif //DEXIUM_VULKAN2_DEVICE_HPP
+#endif //DEXIUM_DEVICE_HPP

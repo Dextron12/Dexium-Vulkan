@@ -22,20 +22,20 @@ namespace Dexium::Vulkan {
     template<typename T>
     class StructureChain<T> {
     public:
-        StructureChain() {
+        constexpr StructureChain() {
             relink();
         }
 
-        T* head() noexcept {
+        constexpr T* head() noexcept {
             return &value;
         }
 
-        const T* head() const noexcept {
+        constexpr const T* head() const noexcept {
             return &value;
         }
 
         template<typename U>
-        U* get() noexcept {
+        constexpr U* get() noexcept {
             static_assert(std::is_same_v<T, U>, "Requested type is not present in StructureChain");
             return &value;
         }
@@ -46,7 +46,7 @@ namespace Dexium::Vulkan {
             return &value;
         }
 
-        void relink() noexcept {
+        constexpr void relink() noexcept {
             value.pNext = nullptr;
             value.sType = VkStructureTraits<T>::sType;
         }
@@ -65,17 +65,17 @@ namespace Dexium::Vulkan {
     template<typename T, typename U, typename... Rest>
     class StructureChain<T, U, Rest...> {
     public:
-        StructureChain() {
+        constexpr StructureChain() {
             relink();
         }
 
         // Copy ctor
-        StructureChain(const StructureChain& other) : value(other.value), next(other.next) {
+        constexpr StructureChain(const StructureChain& other) : value(other.value), next(other.next) {
             relink();
         }
 
         // Copya ssignment
-        StructureChain& operator=(const StructureChain& other) {
+        constexpr StructureChain& operator=(const StructureChain& other) {
             if (this != &other) {
                 value = other.value;
                 next = other.next;
@@ -85,12 +85,12 @@ namespace Dexium::Vulkan {
         }
 
         // Move ctor
-        StructureChain(StructureChain&& other) noexcept : value(std::move(other.value)), next(std::move(other.next)) {
+        constexpr StructureChain(StructureChain&& other) noexcept : value(std::move(other.value)), next(std::move(other.next)) {
             relink();
         }
 
         // Move assignment
-        StructureChain& operator=(StructureChain&& other) noexcept {
+        constexpr StructureChain& operator=(StructureChain&& other) noexcept {
             if (this != &other) {
                 value = std::move(other.value);
                 next = std::move(other.next);
@@ -99,7 +99,7 @@ namespace Dexium::Vulkan {
             return *this;
         }
 
-        T* head() {
+        constexpr T* head() {
             return &value;
         }
 
@@ -108,7 +108,7 @@ namespace Dexium::Vulkan {
         }
 
         template<typename V>
-        V* get() noexcept {
+        constexpr V* get() noexcept {
             if constexpr (std::is_same_v<T, V>) {
                 return &value;
             } else {
@@ -125,7 +125,7 @@ namespace Dexium::Vulkan {
             }
         }
 
-        void relink() noexcept {
+        constexpr void relink() noexcept {
             value.sType = VkStructureTraits<T>::sType; // Prevents user-modified sType properagting through a copy
             value.pNext = next.head();
             next.relink();
