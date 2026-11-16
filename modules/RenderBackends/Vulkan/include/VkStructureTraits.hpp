@@ -19,6 +19,7 @@
 #include <vulkan/vulkan.h>
 
 #include <tuple> // heterogeneous container
+#include <functional> // Provide's std::invoke for tuple visitation
 
 
 template<typename Structure, typename Member>
@@ -43,6 +44,7 @@ struct VkStructureMember {
         return structure.*ptr;
     }
 
+    /*
     template<typename Fn>
     void visit(Structure& structure, Fn&& fn) const {
         std::forward<Fn>(fn)(name, get(structure));
@@ -51,6 +53,19 @@ struct VkStructureMember {
     template<typename Fn>
     void visit(const Structure& structure, Fn&& fn) const {
         std::forward<Fn>(fn)(name, get(structure));
+    }
+    */
+
+    template<typename Fn>
+    void visit(Structure& structure, Fn&& fn) const {
+        std::invoke(
+            std::forward<Fn>(fn), name, get(structure));
+    }
+
+    template<typename Fn>
+    void visit(const Structure& structure, Fn&& fn) const {
+        std::invoke(
+            std::forward<Fn>(fn), name, get(structure));
     }
 };
 
@@ -825,8 +840,21 @@ struct VkStructureTraits<VkPhysicalDeviceExtendedDynamicStateFeaturesEXT> {
 
 };
 
+template<typename Structure, typename Fn>
+void forEachMember(Structure& structure, Fn&& fn)
+{
+    constexpr auto& members =
+        VkStructureTraits<std::remove_cvref_t<Structure>>::members;
 
+    [&]<std::size_t... I>(std::index_sequence<I...>)
+    {
+        (std::get<I>(members).visit(structure, fn), ...);
+    }(std::make_index_sequence<
+        std::tuple_size_v<std::remove_cvref_t<decltype(members)>>
+    >{});
+}
 
+/*
 template<typename Structure, typename Fn>
 void forEachMember(Structure& structure, Fn&& fn) {
     std::apply(
@@ -838,7 +866,7 @@ void forEachMember(Structure& structure, Fn&& fn) {
     );
 }
 
-/*
+
 template<typename Structure, typename Fn>
 void forEachMemberPair(const Structure& first, const Structure& second, Fn&& fn) {
     std::apply(
@@ -862,10 +890,11 @@ void forEachMemberPair(const Structure& first, const Structure& second, Fn&& fn)
                 if constexpr (HasVkStructureTraits<MemberType>) {
                     forEachMemberPair(m.get(first), m.get(second), fn);
                 }
-                else if constexpr (requires {
+                else if constexpr (
+                    !std::remove_cvref_t<decltype(m)>::isPointer && requires {
                     {m.get(first) != 0 } -> std::convertible_to<bool>;
                 }) {
-                    std::invoke(fn, m.name, m.get(first), m.get(second));
+                    std::invoke(fn, m, m.get(first), m.get(second));
                 }
             };
             (processMember(member), ...);
