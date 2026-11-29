@@ -2,3 +2,6 @@ build/
 
 # IDE procject files
 .idea/
+
+# Tooling files, that are managed by their own repo's
+modules/Tooling/EngineManifest
